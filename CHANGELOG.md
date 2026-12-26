@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0b2 (unreleased)
+## 1.0b2 (2026-12-26)
 
 - Requires `kettu` >= 0.6. In a multipart form, the empty fields are kept,
   the `content_type` of a file is a string, and a file larger than 64 KiB is
