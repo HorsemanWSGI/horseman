@@ -1,6 +1,27 @@
 CHANGES
 =======
 
+1.0b2 (unreleased)
+------------------
+
+  * Requires `kettu` >= 0.6. In a multipart form, the empty fields are kept,
+    the `content_type` of a file is a string, and a file larger than 64 KiB is
+    a temporary file instead of a `BytesIO`. The text is limited to 1 MiB and
+    the form to 1000 parts: a 413 is answered beyond.
+
+  * A truncated multipart body is a 400, instead of an incomplete form.
+
+  * The charsets of the parts of a multipart form are restricted to those of
+    the browsers.
+
+  * The malformed headers are a 400, instead of an unexpected error.
+    `RangeNotSatisfiable` is a 416.
+
+  * The headers of a `HTTPError` are sent.
+
+  * An empty `CONTENT_TYPE` or `CONTENT_LENGTH` is the same as a missing one.
+
+
 1.0a5 (2026-03-27)
 ------------------
 

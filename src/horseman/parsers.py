@@ -3,8 +3,9 @@ import re
 import typing as t
 from http import HTTPStatus
 from urllib.parse import parse_qsl
+from kettu.constants import WEB_CHARSETS
 from kettu.parsers.multipart import Multipart
-from kettu.exceptions import HTTPError
+from kettu.exceptions import ContentTooLarge, HTTPError
 from kettu.datastructures import Data
 from kettu.headers import ContentType
 from kettu.types import Boundary, Charset, MIMEType
@@ -38,6 +39,9 @@ class BodyParser(dict[MIMEType, Parser]):
             )
         try:
             return parser(body, header.mimetype, **header.options)
+        except ContentTooLarge as exc:
+            raise HTTPError(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
         except ValueError as exc:
             raise HTTPError(HTTPStatus.BAD_REQUEST, str(exc))
 
@@ -67,12 +71,20 @@ def multipart_parser(
 ) -> Data:
     if boundary is None:
         raise ValueError("Missing boundary in Content-Type.")
-    content_parser = Multipart(f";boundary={boundary}")
-    while chunk := body.read(8192):
-        try:
+    # as_header quotes the boundary if needed, like '----=_Part_1'.
+    content_type = ContentType(mimetype, {"boundary": boundary}).as_header()
+    # Each part can declare its own charset, and some codecs of python are
+    # slow enough to block the server.
+    content_parser = Multipart(content_type, charsets=WEB_CHARSETS)
+    try:
+        while chunk := body.read(8192):
             content_parser.feed_data(chunk)
-        except ValueError:
-            raise ValueError("Unparsable multipart body.")
+        # The only way to know that the body is not truncated.
+        content_parser.close()
+    except ContentTooLarge:
+        raise
+    except ValueError as exc:
+        raise ValueError("Unparsable multipart body.") from exc
     return Data(form=content_parser.form)
 
 

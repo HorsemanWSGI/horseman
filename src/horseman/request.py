@@ -29,16 +29,18 @@ def header_property(
         on_missing: int = 400
 ):
     """Create a read-only cached header property.
+
+    With a caster, an empty value is the same as a missing one: some servers
+    always set CONTENT_TYPE and CONTENT_LENGTH (PEP 3333).
     """
     def getter(request: RequestProtocol):
-        try:
-            value = request.environ[name]
-            if caster is not None:
-                value = caster(value)
-        except KeyError:
+        value = request.environ.get(name)
+        if value is None or (caster is not None and value == ""):
             if default is UNSET:
                 raise HTTPError(on_missing)
-            value = default
+            return default
+        if caster is not None:
+            return caster(value)
         return value
 
     return immutable_cached_property(getter)

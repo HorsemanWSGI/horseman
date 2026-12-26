@@ -44,8 +44,9 @@ def test_empty_multipart():
         ('foo', 'bar')
     ], [])
     data = parser.parse(BytesIO(body), content_type)
-    assert len(data.form) == 1
     assert data.form == [
+        ('test', ''),
+        ('test', ''),
         ('foo', 'bar')
     ]
 
@@ -113,12 +114,12 @@ def test_multipart_files():
     assert len(uploaded) == 2
     name, obj = uploaded[0]
     assert obj.filename == 'baz-é.png'
-    assert obj.content_type == b'image/png'
+    assert obj.content_type == 'image/png'
     assert obj.read() == b'abcdef'
 
     name, obj = uploaded[1]
     assert obj.filename == 'MyText.txt'
-    assert obj.content_type == b'text/plain'
+    assert obj.content_type == 'text/plain'
     assert obj.read() == b'ghi'
 
 
@@ -144,3 +145,52 @@ def test_wrong_multipart_no_content_disposition():
 
     assert exc.value.status == 400
     assert exc.value.body == (b'Unparsable multipart body.')
+
+
+def encode_part(content, boundary, headers=b''):
+    return (
+        b'--' + boundary + b'\r\n'
+        b'Content-Disposition: form-data; name="test"\r\n' +
+        headers + b'\r\n' + content + b'\r\n'
+    )
+
+
+def test_multipart_quoted_boundary():
+    body = encode_part(b'value', b'----=_Part_1') + b'------=_Part_1--\r\n'
+    data = parser.parse(
+        BytesIO(body), 'multipart/form-data; boundary="----=_Part_1"')
+    assert data.form == [('test', 'value')]
+
+
+@pytest.mark.parametrize('body', [
+    b'',
+    encode_part(b'value', b'foo'),
+    encode_part(b'value', b'foo')[:-4],
+])
+def test_truncated_multipart(body):
+    with pytest.raises(HTTPError) as exc:
+        parser.parse(BytesIO(body), 'multipart/form-data; boundary=foo')
+    assert exc.value.status == 400
+    assert exc.value.body == b'Unparsable multipart body.'
+
+
+def test_multipart_charset():
+    def parse(content, charset):
+        body = encode_part(
+            content, b'foo', b'Content-Type: text/plain; charset=' + charset
+            + b'\r\n') + b'--foo--\r\n'
+        return parser.parse(
+            BytesIO(body), 'multipart/form-data; boundary=foo')
+
+    assert parse(b'\xe9', b'latin-1').form == [('test', '\xe9')]
+    with pytest.raises(HTTPError) as exc:
+        parse(b'abc-', b'punycode')
+    assert exc.value.status == 400
+
+
+def test_multipart_too_large():
+    body = encode_part(b'', b'foo') * 1001 + b'--foo--\r\n'
+    with pytest.raises(HTTPError) as exc:
+        parser.parse(BytesIO(body), 'multipart/form-data; boundary=foo')
+    assert exc.value.status == 413
+    assert exc.value.body == b'Multipart form has too many parts.'

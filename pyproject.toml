@@ -28,7 +28,7 @@ dependencies = [
   "multidict",
   "multifruits",
   "orjson",
-  "kettu",
+  "kettu >= 0.6",
 ]
 
 [project.urls]

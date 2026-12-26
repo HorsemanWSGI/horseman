@@ -3,7 +3,8 @@ import typing as t
 from pathlib import PurePosixPath
 from abc import ABC, abstractmethod
 from collections import UserDict
-from kettu.exceptions import HTTPError
+from kettu.exceptions import (
+    ContentTooLarge, HTTPError, ParsingException, RangeNotSatisfiable)
 from horseman.abc.response import ResponseProtocol
 from horseman.response import Response
 from horseman.types import (
@@ -25,12 +26,29 @@ class RootNode(Node):
         """
         exctype, exc, traceback = exc_info
         if isinstance(exc, HTTPError):
-            return Response(exc.status, body=exc.body)
+            return Response(exc.status, body=exc.body, headers=exc.headers)
+
+    def _resolve(self, environ: WSGIEnviron) -> WSGICallable:
+        """Translate the errors of kettu, due to the request, into HTTPError.
+
+        This is not done in `handle_exception`: the subclasses override it, and
+        only have to know HTTPError.
+        """
+        try:
+            return self.resolve(environ)
+        except ContentTooLarge as exc:
+            raise HTTPError(413, str(exc)) from exc
+        except ParsingException as exc:
+            raise HTTPError(400, str(exc)) from exc
+        except RangeNotSatisfiable as exc:
+            raise HTTPError(
+                416, headers={"Content-Range": f"bytes */{exc.size}"}
+            ) from exc
 
     def __call__(self, environ: WSGIEnviron, start_response: StartResponse):
         iterable = None
         try:
-            iterable = self.resolve(environ)
+            iterable = self._resolve(environ)
             yield from iterable(environ, start_response)
         except Exception:
             iterable = self.handle_exception(sys.exc_info(), environ)

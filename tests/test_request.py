@@ -33,3 +33,21 @@ def test_environ_immutability():
     del request.path
     request.environ['PATH_INFO'] = '/test'
     assert request.path == '/test'
+
+
+def test_empty_values():
+    """Some servers set the variables of the missing headers."""
+    request = Request({
+        'CONTENT_TYPE': '',
+        'CONTENT_LENGTH': '',
+        'PATH_INFO': '',
+        'SCRIPT_NAME': '',
+        'REMOTE_ADDR': ''
+    })
+    assert request.content_type is None
+    assert request.content_length is None
+    assert request.data == Data()
+    assert request.path == '/'
+    assert request.root_path == ''
+    # Not a header: it is empty behind a unix socket.
+    assert request.remote_addr == ''
