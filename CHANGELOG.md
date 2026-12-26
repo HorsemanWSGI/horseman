@@ -19,6 +19,21 @@
 
 - An empty `CONTENT_TYPE` or `CONTENT_LENGTH` is the same as a missing one.
 
+- An unknown charset or a malformed `Content-Length` is a 400, instead of an
+  unexpected error. The charsets of a body are restricted to those of the
+  browsers. The unknown parameters of a `Content-Type` are ignored.
+
+- `Request.range` is `None` if the header is missing, instead of a 400.
+  `if_match` and `if_none_match` are `ETags`, instead of a string.
+
+- `Request.host` gives the port as an integer without a `Host` header.
+  `application_uri` ended with `:80`.
+
+- `Mapping` accepts an environ without `SCRIPT_NAME`.
+
+- `biscuits`, `frozendict`, `multidict` and `multifruits` are not dependencies
+  anymore.
+
 ## 1.0a5 (2026-03-27)
 
 - Fixed default value when calling `Query.get`.

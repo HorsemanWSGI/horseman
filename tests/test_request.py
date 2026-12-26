@@ -1,6 +1,7 @@
 import pytest
 from horseman.request import Request
-from kettu.headers import Query, ContentType, Cookies
+from kettu.exceptions import ParsingException
+from kettu.headers import Query, ContentType, Cookies, ETag, ETags, Ranges
 from kettu.datastructures import Data
 from webtest.app import TestRequest as WEBRequest
 
@@ -51,3 +52,32 @@ def test_empty_values():
     assert request.root_path == ''
     # Not a header: it is empty behind a unix socket.
     assert request.remote_addr == ''
+
+
+def test_range():
+    assert Request({}).range is None
+    assert Request({'HTTP_RANGE': 'bytes=0-9'}).range == Ranges(
+        'bytes', ((0, 9),))
+
+
+def test_etags():
+    request = Request({'HTTP_IF_NONE_MATCH': 'W/"a", "b"'})
+    assert request.if_none_match == ETags((ETag('a', weak=True), ETag('b')))
+    assert request.if_match == ETags()
+
+    request = Request({'HTTP_IF_MATCH': '"a"'})
+    assert request.if_match == ETags((ETag('a'),))
+
+
+def test_malformed_content_length():
+    with pytest.raises(ParsingException):
+        Request({'CONTENT_LENGTH': 'abc'}).content_length
+
+
+def test_host_without_header():
+    request = Request({'SERVER_NAME': 'test.com', 'SERVER_PORT': '80'})
+    assert request.host == ('test.com', 80)
+    assert request.application_uri == 'http://test.com'
+
+    request = Request({'SERVER_NAME': 'test.com', 'SERVER_PORT': '8080'})
+    assert request.application_uri == 'http://test.com:8080'

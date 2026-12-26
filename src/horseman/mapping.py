@@ -78,7 +78,9 @@ class Mapping(RootNode, UserDict, t.Mapping[str, WSGICallable]):
         for current in (uri, *uri.parents):
             if (script := self.get(str(current))) is not None:
                 if current.parents:
-                    environ['SCRIPT_NAME'] += str(current)
+                    # The server can omit it, if it is empty.
+                    environ['SCRIPT_NAME'] = (
+                        environ.get('SCRIPT_NAME', '') + str(current))
                 if current != uri:
                     environ['PATH_INFO'] = f'/{uri.relative_to(current)}'
                 else:

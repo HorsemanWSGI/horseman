@@ -161,3 +161,9 @@ def test_nested_mapping():
     response = node(environ, start_response)
     assert list(response) == [b'Hello World!\n']
     assert environ == {'PATH_INFO': '/', 'SCRIPT_NAME': '/some/thing'}
+
+
+def test_mapping_without_script_name():
+    environ = {'PATH_INFO': '/test/foo'}
+    assert Mapping({'/test': basic_app}).resolve(environ) is basic_app
+    assert environ == {'SCRIPT_NAME': '/test', 'PATH_INFO': '/foo'}

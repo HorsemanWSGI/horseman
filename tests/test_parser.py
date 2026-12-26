@@ -3,7 +3,7 @@ from io import BytesIO
 from kettu.exceptions import HTTPError
 from kettu.headers import ContentType
 from kettu.datastructures import Data
-from horseman.parsers import BodyParser
+from horseman.parsers import BodyParser, parser as default_parser
 
 
 def test_parser_invalid_registration():
@@ -74,3 +74,22 @@ def test_parser_with_mimetype():
 
     data = parser.parse(BytesIO(b'body'), contenttype)
     assert isinstance(data, Data)
+
+
+@pytest.mark.parametrize('mimetype, body, expected', [
+    ('application/json', b'{"a": 1}', Data(json={'a': 1})),
+    ('application/x-www-form-urlencoded', b'a=1', Data(form=[('a', '1')])),
+    ('multipart/form-data; boundary=foo', b'--foo--', Data(form=[])),
+])
+def test_content_type_parameters(mimetype, body, expected):
+    header = mimetype + '; version=1; charset=UTF8'
+    assert default_parser.parse(BytesIO(body), header) == expected
+
+
+@pytest.mark.parametrize('charset', ['unknown', 'punycode'])
+def test_unsupported_charset(charset):
+    with pytest.raises(HTTPError) as exc:
+        default_parser.parse(
+            BytesIO(b'{}'), f'application/json; charset={charset}')
+    assert exc.value.status == 400
+    assert exc.value.body == b'Charset is not supported.'

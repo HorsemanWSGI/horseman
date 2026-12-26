@@ -4,6 +4,7 @@ from datetime import datetime
 from kettu.datastructures import Data
 from kettu.exceptions import HTTPError
 from kettu import headers
+from kettu.request import parse_content_length
 from horseman.abc.request import RequestProtocol
 from horseman.parsers import parser
 from horseman.response import Response, FileWrapperResponse
@@ -96,7 +97,7 @@ class Request(RequestProtocol[WSGIEnviron]):
 
     content_length: int | None = header_property(
         "CONTENT_LENGTH",
-        caster=int,
+        caster=parse_content_length,
         default=None
     )
 
@@ -128,16 +129,19 @@ class Request(RequestProtocol[WSGIEnviron]):
 
     range: headers.Ranges | None = header_property(
         "HTTP_RANGE",
-        caster=headers.Ranges.from_string
+        caster=headers.Ranges.from_string,
+        default=None
     )
 
     if_match: headers.ETags = header_property(
         "HTTP_IF_MATCH",
+        caster=headers.ETags.from_string,
         default=ALL_ETAGS
     )
 
     if_none_match: headers.ETags = header_property(
         "HTTP_IF_NONE_MATCH",
+        caster=headers.ETags.from_string,
         default=ALL_ETAGS
     )
 
@@ -172,6 +176,8 @@ class Request(RequestProtocol[WSGIEnviron]):
             port = self.environ.get("SERVER_PORT", None)
             if port is None:
                 port = 80 if self.scheme == "http" else 443
+            else:
+                port = int(port)
         return domain, port
 
     @immutable_cached_property
