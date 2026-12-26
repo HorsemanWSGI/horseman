@@ -20,7 +20,7 @@ def test_environ():
     assert request.content_type == None
     assert request.data == Data()
     assert request.application_uri == 'http://localhost'
-    assert request.uri() == 'http://localhost/?key%3D1'
+    assert request.uri() == 'http://localhost/?key=1'
     assert request.uri(include_query=False) == 'http://localhost/'
 
 
@@ -81,3 +81,13 @@ def test_host_without_header():
 
     request = Request({'SERVER_NAME': 'test.com', 'SERVER_PORT': '8080'})
     assert request.application_uri == 'http://test.com:8080'
+
+
+def test_uri():
+    request = Request({
+        'SERVER_NAME': 'test.com',
+        'PATH_INFO': '/a b',
+        'QUERY_STRING': 'a=1&b=x%26y+z'
+    })
+    assert request.uri() == 'http://test.com/a%20b?a=1&b=x%26y+z'
+    assert request.uri(include_query=False) == 'http://test.com/a%20b'

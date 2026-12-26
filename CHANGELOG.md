@@ -29,6 +29,9 @@
 - `Request.host` gives the port as an integer without a `Host` header.
   `application_uri` ended with `:80`.
 
+- `Request.uri()` gives the query string as it was received. `a=1&b=2` became
+  `a%3D1%26b%3D2`, a single parameter.
+
 - `Mapping` accepts an environ without `SCRIPT_NAME`.
 
 - `biscuits`, `frozendict`, `multidict` and `multifruits` are not dependencies

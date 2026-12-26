@@ -73,7 +73,7 @@ class RequestProtocol(ABC, BaseRequestProtocol, Generic[E]):
     def uri(self, include_query: bool = True) -> str:
         path_info = urllib.parse.quote(self.path)
         if include_query:
-            qs = urllib.parse.quote(self.querystring)
-            if qs:
-                return f"{self.application_uri}{path_info}?{qs}"
+            # Already encoded by the client, unlike the path.
+            if self.querystring:
+                return f"{self.application_uri}{path_info}?{self.querystring}"
         return f"{self.application_uri}{path_info}"
