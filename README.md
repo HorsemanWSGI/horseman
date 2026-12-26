@@ -1,9 +1,7 @@
-horseman
-********
+# Horseman
 
 Horseman is a toolkit to build WSGI applications.
 It is heavily tested and uses Cython powered libraries.
-
 
 The philosophy is : "you pay for what you eat".
 
